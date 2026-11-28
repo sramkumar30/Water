@@ -30,6 +30,25 @@ void main() {
     );
   });
 
+  test('schedules using a 90-minute interval', () {
+    const ninetyMinuteSettings = ScheduleSettings(
+      wakeMinutes: 7 * 60,
+      sleepMinutes: 23 * 60,
+      intervalMinutes: 90,
+      dailyGoal: 8,
+      postThirdSnoozeBehavior: PostThirdSnoozeBehavior.continueEveryFiveMinutes,
+      timezoneId: 'UTC',
+    );
+    expect(engine.validateSettings(ninetyMinuteSettings), isEmpty);
+    expect(
+      engine.nextScheduledReminder(
+        now: DateTime(2026, 1, 15, 7, 1),
+        settings: ninetyMinuteSettings,
+      ),
+      DateTime(2026, 1, 15, 8, 30),
+    );
+  });
+
   test('cross-sleep completion moves to wake time', () {
     final next = engine.completionNextReminder(
       now: DateTime(2026, 1, 15, 22, 30),
