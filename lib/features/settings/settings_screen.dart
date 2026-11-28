@@ -115,6 +115,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 items: const [
                   DropdownMenuItem(value: 30, child: Text('Every 30 minutes')),
                   DropdownMenuItem(value: 60, child: Text('Every 1 hour')),
+                  DropdownMenuItem(value: 90, child: Text('Every 90 minutes')),
                   DropdownMenuItem(value: 120, child: Text('Every 2 hours')),
                   DropdownMenuItem(value: 180, child: Text('Every 3 hours')),
                   DropdownMenuItem(value: 240, child: Text('Every 4 hours')),

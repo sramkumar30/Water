@@ -104,6 +104,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                   ),
                   items: const [
                     DropdownMenuItem(value: 60, child: Text('Every 1 hour')),
+                    DropdownMenuItem(
+                      value: 90,
+                      child: Text('Every 90 minutes'),
+                    ),
                     DropdownMenuItem(value: 120, child: Text('Every 2 hours')),
                     DropdownMenuItem(value: 180, child: Text('Every 3 hours')),
                   ],
