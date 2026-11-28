@@ -37,8 +37,7 @@ class DashboardScreen extends ConsumerWidget {
             now: DateTime.now(),
             settings: settings,
           );
-          final time =
-              '${next.hour.toString().padLeft(2, '0')}:${next.minute.toString().padLeft(2, '0')}';
+          final time = TimeOfDay.fromDateTime(next.toLocal()).format(context);
           return progress.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, stack) =>

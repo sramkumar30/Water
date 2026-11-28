@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
@@ -52,14 +53,17 @@ void _scheduleRestoreDispatcher() {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final notifications = AndroidNotificationService.instance;
-  final iosNotifications = IOSNotificationService.instance;
-  await notifications.initialize();
-  await iosNotifications.initialize();
-  await notifications.requestPermission();
-  await iosNotifications.requestPermission();
-  await notifications.requestExactAlarmPermission();
-  await notifications.createChannel();
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    final notifications = AndroidNotificationService.instance;
+    await notifications.initialize();
+    await notifications.requestPermission();
+    await notifications.requestExactAlarmPermission();
+    await notifications.createChannel();
+  } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+    final notifications = IOSNotificationService.instance;
+    await notifications.initialize();
+    await notifications.requestPermission();
+  }
   await Workmanager().initialize(_scheduleRestoreDispatcher);
   await Workmanager().registerPeriodicTask(
     'restore-hydration-schedule',
