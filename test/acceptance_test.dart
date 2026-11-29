@@ -74,7 +74,7 @@ void main() {
 
       final level2 = await coordinator.deliver(
         settings: settings,
-        reminderId: 'reminder-1',
+        reminderId: 'reminder-2',
         now: DateTime(2026, 1, 15, 10),
       );
       expect(level2.escalationLevel, 2);
@@ -99,13 +99,13 @@ void main() {
       );
       await coordinator.deliver(
         settings: settings,
-        reminderId: 'reminder-1',
+        reminderId: 'reminder-2',
         now: DateTime(2026, 1, 15, 10),
       );
 
       final level3 = await coordinator.deliver(
         settings: settings,
-        reminderId: 'reminder-1',
+        reminderId: 'reminder-3',
         now: DateTime(2026, 1, 15, 10),
       );
       expect(level3.escalationLevel, 3);
@@ -252,12 +252,12 @@ void main() {
       );
       await coordinator.deliver(
         settings: settings,
-        reminderId: 'reminder-1',
+        reminderId: 'reminder-2',
         now: DateTime(2026, 1, 15, 10),
       );
       await coordinator.deliver(
         settings: settings,
-        reminderId: 'reminder-1',
+        reminderId: 'reminder-3',
         now: DateTime(2026, 1, 15, 10),
       );
 
@@ -290,7 +290,7 @@ void main() {
       for (int i = 0; i < 3; i++) {
         await coordinator.deliver(
           settings: settings,
-          reminderId: 'reminder-1',
+          reminderId: 'reminder-$i',
           now: DateTime(2026, 1, 15, 10),
         );
       }
@@ -324,7 +324,7 @@ void main() {
       for (int i = 0; i < 3; i++) {
         await coordinator.deliver(
           settings: stopSettings,
-          reminderId: 'reminder-1',
+          reminderId: 'reminder-$i',
           now: DateTime(2026, 1, 15, 10),
         );
       }
