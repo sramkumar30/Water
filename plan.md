@@ -13,7 +13,7 @@ The core flow is:
 
 1. Set wake time, sleep time, and reminder frequency.
 2. Deliver scheduled reminders only while awake.
-3. Escalate from silent to vibration to sound.
+3. Use sound for the first reminder and sound with vibration after snoozing.
 4. Allow one-tap "Drank Water" completion without opening the app.
 5. Update progress and schedule the next reminder.
 
@@ -221,8 +221,10 @@ The app should use a local-first model. Scheduling and completion must remain re
 - No reminder is delivered during sleep hours.
 - Cross-sleep reminders are delivered once at wake time.
 - A snooze creates a reminder exactly five minutes later.
-- The second escalation adds vibration.
-- The third escalation adds vibration and sound.
+- On Android, each reminder requests a screen wake and a full-screen ripple
+  with "Drank Water" and "Snooze", subject to system permission and restrictions.
+- The first reminder plays sound.
+- The second and third reminders play sound and vibrate.
 - "Drank Water" records an event and ends escalation without requiring app launch.
 - Reopening the app restores the correct schedule.
 - Rebooting restores the schedule.

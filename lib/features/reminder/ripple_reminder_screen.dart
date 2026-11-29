@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/providers.dart';
+import '../../services/reminder_notifications.dart';
 
 class RippleReminderScreen extends ConsumerStatefulWidget {
   const RippleReminderScreen({super.key});
@@ -45,7 +46,12 @@ class _RippleReminderScreenState extends ConsumerState<RippleReminderScreen>
         title: const Text('Hydration reminder'),
         leading: IconButton(
           tooltip: 'Close',
-          onPressed: () => context.go('/dashboard'),
+          onPressed: () async {
+            await clearReminderLockScreen();
+            if (context.mounted) {
+              context.go('/dashboard');
+            }
+          },
           icon: const Icon(Icons.close),
         ),
       ),
@@ -97,19 +103,50 @@ class _RippleReminderScreenState extends ConsumerState<RippleReminderScreen>
                     final settings = await ref.read(
                       scheduleSettingsProvider.future,
                     );
-                    await ref
+                    final current = await ref
+                        .read(databaseProvider)
+                        .getReminderState();
+                    final reminderId = current?.activeReminderId;
+                    if (reminderId == null) {
+                      throw StateError('No active reminder to complete.');
+                    }
+                    final completed = await ref
                         .read(schedulingCoordinatorProvider)
-                        .complete(
-                          settings: settings,
-                          eventId:
-                              'ripple-${DateTime.now().microsecondsSinceEpoch}',
-                        );
+                        .complete(settings: settings, eventId: reminderId);
+                    final state = await ref
+                        .read(databaseProvider)
+                        .getReminderState();
+                    if (state == null) {
+                      throw StateError('Reminder state was not saved.');
+                    }
+                    if (completed) {
+                      await ref.read(reminderNotificationSyncProvider)(state);
+                      ref.invalidate(hydrationEventsProvider);
+                    }
+                    await clearReminderLockScreen();
                     if (context.mounted) {
                       context.go('/dashboard');
                     }
                   },
                   icon: const Icon(Icons.check),
                   label: const Text('Drank Water'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () async {
+                    final settings = await ref.read(
+                      scheduleSettingsProvider.future,
+                    );
+                    final state = await ref
+                        .read(schedulingCoordinatorProvider)
+                        .snooze(settings: settings);
+                    await ref.read(reminderNotificationSyncProvider)(state);
+                    await clearReminderLockScreen();
+                    if (context.mounted) {
+                      context.go('/dashboard');
+                    }
+                  },
+                  child: const Text('Snooze'),
                 ),
               ],
             ),

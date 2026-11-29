@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/providers.dart';
-import '../../domain/schedule_engine.dart';
+import '../../services/reminder_notifications.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -33,11 +33,7 @@ class DashboardScreen extends ConsumerWidget {
             Center(child: Text('Could not load settings: $error')),
         data: (settings) {
           final progress = ref.watch(progressProvider(settings));
-          final next = const ScheduleEngine().nextScheduledReminder(
-            now: DateTime.now(),
-            settings: settings,
-          );
-          final time = TimeOfDay.fromDateTime(next.toLocal()).format(context);
+          final reminder = ref.watch(reminderStateProvider);
           return progress.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, stack) =>
@@ -85,7 +81,20 @@ class DashboardScreen extends ConsumerWidget {
                         ),
                         Text('Longest streak: ${value.longestStreak} days'),
                         const SizedBox(height: 16),
-                        Text('Next reminder at $time'),
+                        reminder.when(
+                          loading: () => const Text('Loading next reminder'),
+                          error: (error, stack) =>
+                              Text('Could not load next reminder: $error'),
+                          data: (state) {
+                            final next = state?.nextScheduledAtUtc;
+                            if (next == null) {
+                              return const Text('No reminder scheduled');
+                            }
+                            final time = TimeOfDay.fromDateTime(next.toLocal())
+                                .format(context);
+                            return Text('Next reminder at $time');
+                          },
+                        ),
                         const SizedBox(height: 24),
                         FilledButton.icon(
                           onPressed: () async {
@@ -96,6 +105,15 @@ class DashboardScreen extends ConsumerWidget {
                               settings: settings,
                               eventId:
                                   'manual-${DateTime.now().microsecondsSinceEpoch}',
+                            );
+                            final state = await ref
+                                .read(databaseProvider)
+                                .getReminderState();
+                            if (state == null) {
+                              throw StateError('Reminder state was not saved.');
+                            }
+                            await ref.read(reminderNotificationSyncProvider)(
+                              state,
                             );
                             ref.invalidate(hydrationEventsProvider);
                           },

@@ -38,6 +38,10 @@ final schedulingCoordinatorProvider = Provider<SchedulingCoordinator>((ref) {
   return SchedulingCoordinator(database: database);
 });
 
+final reminderStateProvider = StreamProvider<ReminderState?>((ref) {
+  return ref.watch(databaseProvider).watchReminderState();
+});
+
 final hydrationEventsProvider = FutureProvider<List<HydrationEvent>>((
   ref,
 ) async {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/providers.dart';
+import '../../services/reminder_notifications.dart';
 
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
@@ -61,7 +62,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     ref.invalidate(scheduleSettingsProvider);
     final settings = await ref.read(scheduleSettingsProvider.future);
     final coordinator = ref.read(schedulingCoordinatorProvider);
-    await coordinator.initialize(settings: settings);
+    final state = await coordinator.schedule(settings: settings);
+    await ref.read(reminderNotificationSyncProvider)(state);
     ref.invalidate(scheduleSettingsProvider);
     ref.invalidate(setupCompletedProvider);
     if (mounted) {
