@@ -97,10 +97,11 @@ class _RippleReminderScreenState extends ConsumerState<RippleReminderScreen>
                     final current = await ref
                         .read(databaseProvider)
                         .getReminderState();
-                    final reminderId = current?.activeReminderId;
-                    if (reminderId == null) {
-                      throw StateError('No active reminder to complete.');
-                    }
+                    // The active ID can be cleared by a background reschedule
+                    // while this screen is open, so fall back to a unique ID.
+                    final reminderId =
+                        current?.activeReminderId ??
+                        'reminder-screen-${DateTime.now().microsecondsSinceEpoch}';
                     final completed = await ref
                         .read(schedulingCoordinatorProvider)
                         .complete(settings: settings, eventId: reminderId);
