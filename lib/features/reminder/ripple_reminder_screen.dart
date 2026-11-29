@@ -44,16 +44,7 @@ class _RippleReminderScreenState extends ConsumerState<RippleReminderScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Hydration reminder'),
-        leading: IconButton(
-          tooltip: 'Close',
-          onPressed: () async {
-            await clearReminderLockScreen();
-            if (context.mounted) {
-              context.go('/dashboard');
-            }
-          },
-          icon: const Icon(Icons.close),
-        ),
+        automaticallyImplyLeading: false,
       ),
       body: Center(
         child: Semantics(

@@ -26,7 +26,7 @@ void _scheduleRestoreDispatcher() {
       }
       final existing = await database.getReminderState();
       final next = existing?.nextScheduledAtUtc;
-      if (next != null && !next.isAfter(DateTime.now())) {
+      if (next != null && next.isAfter(DateTime.now())) {
         return true;
       }
       final row = await database.getSettings();
