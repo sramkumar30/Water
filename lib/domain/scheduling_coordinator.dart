@@ -112,6 +112,9 @@ class SchedulingCoordinator {
     DateTime? now,
   }) async {
     final existing = await database.getReminderState();
+    if (existing?.activeReminderId == reminderId) {
+      return existing!;
+    }
     final level = (existing?.escalationLevel ?? 0) + 1;
     final escalatedLevel = level.clamp(1, 3).toInt();
     final status = switch (escalatedLevel) {

@@ -10,6 +10,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import '../data/database.dart';
 import '../domain/models.dart';
 import '../domain/scheduling_coordinator.dart';
+import 'reminder_notifications.dart';
 
 class AndroidNotificationService {
   AndroidNotificationService._();
@@ -17,8 +18,10 @@ class AndroidNotificationService {
   static final AndroidNotificationService instance =
       AndroidNotificationService._();
 
-  static const channelId = 'hydration_reminders';
-  static const channelName = 'Hydration reminders';
+  static const soundChannelId = 'hydration_sound_v2';
+  static const vibrationChannelId = 'hydration_sound_vibration_v2';
+  static const soundChannelName = 'Hydration reminders';
+  static const vibrationChannelName = 'Escalated hydration reminders';
   static const drankActionId = 'drank_water';
   static const snoozeActionId = 'snooze';
 
@@ -52,6 +55,14 @@ class AndroidNotificationService {
     return await android?.requestExactAlarmsPermission() ?? true;
   }
 
+  Future<bool> requestFullScreenIntentPermission() async {
+    final android = _notifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    return await android?.requestFullScreenIntentPermission() ?? true;
+  }
+
   Future<void> createChannel() async {
     final android = _notifications
         .resolvePlatformSpecificImplementation<
@@ -59,11 +70,58 @@ class AndroidNotificationService {
         >();
     await android?.createNotificationChannel(
       const AndroidNotificationChannel(
-        channelId,
-        channelName,
-        description: 'Escalating hydration reminder alerts',
+        soundChannelId,
+        soundChannelName,
+        description: 'Hydration reminders with sound',
         importance: Importance.max,
+        playSound: true,
+        enableVibration: false,
       ),
+    );
+    await android?.createNotificationChannel(
+      AndroidNotificationChannel(
+        vibrationChannelId,
+        vibrationChannelName,
+        description: 'Hydration reminders with sound and vibration',
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+        vibrationPattern: Int64List.fromList(const [0, 350, 200, 350]),
+      ),
+    );
+  }
+
+  static AndroidNotificationDetails detailsForLevel(int level) {
+    if (level < 1 || level > 3) {
+      throw RangeError.range(level, 1, 3, 'level');
+    }
+    final vibrate = level >= 2;
+    return AndroidNotificationDetails(
+      vibrate ? vibrationChannelId : soundChannelId,
+      vibrate ? vibrationChannelName : soundChannelName,
+      category: AndroidNotificationCategory.alarm,
+      importance: Importance.max,
+      priority: Priority.max,
+      fullScreenIntent: true,
+      playSound: true,
+      enableVibration: vibrate,
+      vibrationPattern: vibrate
+          ? Int64List.fromList(const [0, 350, 200, 350])
+          : null,
+      actions: const [
+        AndroidNotificationAction(
+          drankActionId,
+          'Drank Water',
+          showsUserInterface: false,
+          cancelNotification: true,
+        ),
+        AndroidNotificationAction(
+          snoozeActionId,
+          'Snooze',
+          showsUserInterface: true,
+          cancelNotification: true,
+        ),
+      ],
     );
   }
 
@@ -72,43 +130,18 @@ class AndroidNotificationService {
     required DateTime at,
     required int escalationLevel,
   }) async {
-    final actions = <AndroidNotificationAction>[
-      const AndroidNotificationAction(
-        drankActionId,
-        'Drank Water',
-        showsUserInterface: false,
-        cancelNotification: true,
-      ),
-      const AndroidNotificationAction(
-        snoozeActionId,
-        'Snooze',
-        showsUserInterface: true,
-        cancelNotification: true,
-      ),
-    ];
-    final vibrationPattern = escalationLevel >= 2
-        ? Int64List.fromList(const [0, 350, 200, 350])
-        : null;
     await _notifications.zonedSchedule(
       id: id,
       title: 'Time to Hydrate!',
       body: 'A hydration reminder is ready.',
       scheduledDate: tz.TZDateTime.from(at, tz.local),
       notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          channelId,
-          channelName,
-          category: AndroidNotificationCategory.alarm,
-          importance: Importance.max,
-          priority: Priority.max,
-          fullScreenIntent: escalationLevel >= 3,
-          enableVibration: escalationLevel >= 2,
-          vibrationPattern: vibrationPattern,
-          actions: actions,
-        ),
+        android: detailsForLevel(escalationLevel),
       ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      payload: '{"reminderId":"hydration-$id"}',
+      payload: jsonEncode({
+        'reminderId': 'hydration-$id-${at.toUtc().microsecondsSinceEpoch}',
+      }),
     );
   }
 
@@ -116,35 +149,32 @@ class AndroidNotificationService {
 
   Future<void> cancelAll() => _notifications.cancelAll();
 
-  void _handleResponse(NotificationResponse response) {
-    if (response.actionId == drankActionId) {
-      _actionStreamController.add({
-        'action': 'complete',
-        'payload': response.payload,
-      });
-    } else if (response.actionId == snoozeActionId) {
-      _actionStreamController.add({
-        'action': 'snooze',
-        'payload': response.payload,
-      });
+  Map<String, dynamic> _actionForResponse(NotificationResponse response) {
+    final action = switch (response.actionId) {
+      drankActionId => 'complete',
+      snoozeActionId => 'snooze',
+      _ => 'open',
+    };
+    return {'action': action, 'payload': response.payload};
+  }
+
+  Future<Map<String, dynamic>?> launchAction() async {
+    final details = await _notifications.getNotificationAppLaunchDetails();
+    final response = details?.notificationResponse;
+    if (details?.didNotificationLaunchApp != true || response == null) {
+      return null;
     }
+    return _actionForResponse(response);
+  }
+
+  void _handleResponse(NotificationResponse response) {
+    _actionStreamController.add(_actionForResponse(response));
   }
 
   static final StreamController<Map<String, dynamic>> _actionStreamController =
       StreamController<Map<String, dynamic>>.broadcast();
 
   Stream<Map<String, dynamic>> get actions => _actionStreamController.stream;
-
-  static NotificationDetails detailsForTest(int level) => NotificationDetails(
-    android: AndroidNotificationDetails(
-      channelId,
-      channelName,
-      category: AndroidNotificationCategory.alarm,
-      importance: Importance.max,
-      priority: Priority.max,
-      enableVibration: level >= 2,
-    ),
-  );
 }
 
 @pragma('vm:entry-point')
@@ -178,17 +208,20 @@ Future<void> _processBackgroundAction(NotificationResponse response) async {
     final eventId =
         (decoded['reminderId'] as String?) ?? 'notification-${response.id}';
     if (response.actionId == AndroidNotificationService.drankActionId) {
-      await coordinator.complete(settings: settings, eventId: eventId);
-      await service.cancelAll();
+      final completed = await coordinator.complete(
+        settings: settings,
+        eventId: eventId,
+      );
+      if (completed) {
+        final state = await database.getReminderState();
+        if (state == null) {
+          throw StateError('Reminder state was not saved.');
+        }
+        await syncReminderNotification(state);
+      }
     } else if (response.actionId == AndroidNotificationService.snoozeActionId) {
       final state = await coordinator.snooze(settings: settings);
-      if (state.nextScheduledAtUtc != null) {
-        await service.schedule(
-          id: response.id ?? 1001,
-          at: state.nextScheduledAtUtc!,
-          escalationLevel: state.escalationLevel,
-        );
-      }
+      await syncReminderNotification(state);
     }
   } finally {
     await database.close();

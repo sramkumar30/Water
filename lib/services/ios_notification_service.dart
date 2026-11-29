@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../data/database.dart';
 import '../domain/models.dart';
 import '../domain/scheduling_coordinator.dart';
+import 'reminder_notifications.dart';
 
 class IOSNotificationService {
   IOSNotificationService._();
@@ -98,7 +99,9 @@ class IOSNotificationService {
         ),
       ),
       androidScheduleMode: AndroidScheduleMode.inexact,
-      payload: '{"reminderId":"hydration-$id"}',
+      payload: jsonEncode({
+        'reminderId': 'hydration-$id-${at.toUtc().microsecondsSinceEpoch}',
+      }),
     );
   }
 
@@ -152,17 +155,20 @@ Future<void> _processIOSBackgroundAction(NotificationResponse response) async {
           : jsonDecode(payload) as Map<String, dynamic>;
       final eventId =
           (decoded['reminderId'] as String?) ?? 'notification-${response.id}';
-      await coordinator.complete(settings: settings, eventId: eventId);
-      await service.cancelAll();
+      final completed = await coordinator.complete(
+        settings: settings,
+        eventId: eventId,
+      );
+      if (completed) {
+        final state = await database.getReminderState();
+        if (state == null) {
+          throw StateError('Reminder state was not saved.');
+        }
+        await syncReminderNotification(state);
+      }
     } else if (response.actionId == IOSNotificationService.snoozeActionId) {
       final state = await coordinator.snooze(settings: settings);
-      if (state.nextScheduledAtUtc != null) {
-        await service.schedule(
-          id: response.id ?? 1001,
-          at: state.nextScheduledAtUtc!,
-          escalationLevel: state.escalationLevel,
-        );
-      }
+      await syncReminderNotification(state);
     }
   } finally {
     await database.close();

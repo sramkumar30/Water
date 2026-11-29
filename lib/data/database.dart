@@ -147,6 +147,16 @@ class AppDatabase extends _$AppDatabase {
     final row = await (select(
       reminderStates,
     )..where((table) => table.id.equals(1))).getSingleOrNull();
+    return _reminderStateFromRow(row);
+  }
+
+  Stream<domain.ReminderState?> watchReminderState() {
+    return (select(reminderStates)..where((table) => table.id.equals(1)))
+        .watchSingleOrNull()
+        .map(_reminderStateFromRow);
+  }
+
+  domain.ReminderState? _reminderStateFromRow(ReminderStateRow? row) {
     if (row == null) {
       return null;
     }

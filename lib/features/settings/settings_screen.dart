@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/models.dart';
+import '../../services/reminder_notifications.dart';
+import '../../services/android_notification_service.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -71,9 +74,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.invalidate(scheduleSettingsProvider);
     ref.invalidate(hydrationEventsProvider);
     final settings = await ref.read(scheduleSettingsProvider.future);
-    await ref
+    final state = await ref
         .read(schedulingCoordinatorProvider)
-        .initialize(settings: settings);
+        .schedule(settings: settings);
+    await ref.read(reminderNotificationSyncProvider)(state);
     if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Settings saved')));
@@ -166,6 +170,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
               ),
+              if (defaultTargetPlatform == TargetPlatform.android)
+                TextButton(
+                  onPressed: () async {
+                    final granted = await AndroidNotificationService.instance
+                        .requestFullScreenIntentPermission();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            granted ? 'Full-screen reminders are enabled.' : 'Allow full-screen reminders in system settings.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text('Enable full-screen reminders'),
+                ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _save,
